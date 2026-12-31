@@ -6,7 +6,7 @@ from dotenv import load_dotenv
 
 def generate_analysis():
     load_dotenv()
-    api_key = os.getenv("GOOGLE_API_KEY")
+    api_key = (os.getenv("GOOGLE_API_KEY") or "").strip().strip('"').strip("'")
     if not api_key:
         print("Error: GOOGLE_API_KEY not found")
         sys.exit(1)
