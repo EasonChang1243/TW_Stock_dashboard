@@ -1,4 +1,5 @@
 import os
+import sys
 import json
 import requests
 from dotenv import load_dotenv
@@ -15,17 +16,32 @@ def send_line_message():
     
     if not line_token or not line_user_id:
         print("Error: LINE_CHANNEL_ACCESS_TOKEN or LINE_USER_ID not found in .env")
-        return
+        sys.exit(1)
 
-    # 2. Load AI Analysis
+    # 2. Load Stock Data & AI Analysis and verify dates match
+    try:
+        with open('data/data.json', 'r', encoding='utf-8') as f:
+            stock_data = json.load(f)
+            data_date = stock_data.get("metadata", {}).get("update_date")
+    except Exception as e:
+        print(f"Error loading data.json: {e}")
+        sys.exit(1)
+
     try:
         with open('data/ai_analysis.json', 'r', encoding='utf-8') as f:
             ai_data = json.load(f)
             analysis_text = ai_data.get("analysis", "今日無分析數據。")
-            update_time = ai_data.get("update_time", "N/A")
+            update_time = ai_data.get("update_time")
     except Exception as e:
         print(f"Error loading ai_analysis.json: {e}")
-        return
+        sys.exit(1)
+
+    if not data_date or not update_time or update_time != data_date:
+        print(
+            f"Error: Date mismatch between ai_analysis.json ({update_time}) "
+            f"and data.json ({data_date}). Skipping LINE report to avoid sending stale analysis."
+        )
+        sys.exit(1)
 
     # 3. Construct Message
     message_content = f"📢 【股市名嘴每日點評】 ({update_time})\n\n"
@@ -69,8 +85,10 @@ def send_line_message():
             print("Successfully sent LINE notification!")
         else:
             print(f"Failed to send LINE message: {response.status_code} - {response.text}")
+            sys.exit(1)
     except Exception as e:
         print(f"Error calling LINE API: {e}")
+        sys.exit(1)
 
 if __name__ == "__main__":
     send_line_message()

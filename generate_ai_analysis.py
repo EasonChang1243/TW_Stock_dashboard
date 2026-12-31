@@ -1,4 +1,5 @@
 import os
+import sys
 import json
 import google.generativeai as genai
 from dotenv import load_dotenv
@@ -8,7 +9,7 @@ def generate_analysis():
     api_key = os.getenv("GOOGLE_API_KEY")
     if not api_key:
         print("Error: GOOGLE_API_KEY not found")
-        return
+        sys.exit(1)
 
     # Load data
     try:
@@ -16,12 +17,12 @@ def generate_analysis():
             data = json.load(f)
     except Exception as e:
         print(f"Error loading data: {e}")
-        return
+        sys.exit(1)
 
     ai_context = data.get("ai_context", {})
     if not ai_context:
         print("Error: ai_context not found in data.json. Run fetch_data.py first.")
-        return
+        sys.exit(1)
 
     # Prepare prompt components
     super_strong = ", ".join([f"{s['name']}({s['id']}, {s['industry']})" for s in ai_context.get("super_strong", [])])
@@ -72,7 +73,9 @@ def generate_analysis():
     print("Generating AI analysis...")
     try:
         response = model.generate_content([system_prompt, user_prompt])
-        analysis_text = response.text
+        analysis_text = (response.text or "").strip()
+        if not analysis_text:
+            raise ValueError("Empty analysis returned by Gemini API")
 
         output = {
             "analysis": analysis_text,
@@ -86,6 +89,7 @@ def generate_analysis():
         print("Successfully generated data/ai_analysis.json")
     except Exception as e:
         print(f"Error generating content: {e}")
+        sys.exit(1)
 
 if __name__ == "__main__":
     generate_analysis()
